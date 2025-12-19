@@ -6,7 +6,8 @@ from mcp.server.fastmcp import FastMCP
 
 from rdkit_mcp.register_tools import register_tools
 from rdkit_mcp.settings import ToolSettings
-
+from rdkit_mcp.db_ops import init_oracle
+from rdkit_mcp.oracle_prompts import ORACLE_DB_ASSISTANT_PROTOCOL
 
 logging.basicConfig(
     level=logging.INFO,
@@ -22,6 +23,14 @@ parser.add_argument("--settings", type=str, help="Path to YAML settings file", d
 parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose (debug) logging")
 
 mcp = FastMCP("RDKit-MCP Server")
+
+@mcp.prompt()
+def oracle_db_assistant_protocol() -> str:
+    """
+    Protocol for using list_tables, schema_search, execute_sql correctly and how to
+    explain and interprete the results.
+    """
+    return ORACLE_DB_ASSISTANT_PROTOCOL
 
 
 async def main():
@@ -41,6 +50,14 @@ async def main():
         except yaml.YAMLError as e:
             logger.error(f"Error parsing YAML settings file: {e}")
     settings: ToolSettings = ToolSettings(**settings_data)
+
+    # Initialize Oracle DB (connection pool, results dir, etc.)
+    try:
+        init_oracle(settings_data)
+        logger.info("Oracle DB initialized successfully.")
+    except Exception as e:
+        logger.error(f"Failed to initialize Oracle DB: {e}")
+        raise
 
     # Register tools with the MCP server
     allow_list = settings.ALLOW_LIST
